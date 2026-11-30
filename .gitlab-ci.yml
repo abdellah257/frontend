@@ -3,20 +3,48 @@ variables:
 
 stages:
   - build-image
+  - harbor-image
 
-build-image:
-  stage: build-image
-  tags:
-    - shell
-  script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    - docker build -t
-      docker.ill.fr/${CI_PROJECT_PATH}:${CI_COMMIT_TAG:-$CI_COMMIT_BRANCH} .
-    - docker push
-      docker.ill.fr/${CI_PROJECT_PATH}:${CI_COMMIT_TAG:-$CI_COMMIT_BRANCH}
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_COMMIT_BRANCH == "develop"
-    - if: $CI_COMMIT_BRANCH == "master"
-    - if: $CI_COMMIT_TAG =~ /^v.*/
+# build-image:
+#   stage: build-image
+#   tags:
+#     - shell
+#   script:
+#     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+#     - docker build -t
+#       docker.ill.fr/${CI_PROJECT_PATH}:${CI_COMMIT_TAG:-$CI_COMMIT_BRANCH} .
+#     - docker push
+#       docker.ill.fr/${CI_PROJECT_PATH}:${CI_COMMIT_TAG:-$CI_COMMIT_BRANCH}
+#   rules:
+#     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#     - if: $CI_COMMIT_BRANCH == "develop"
+#     - if: $CI_COMMIT_BRANCH == "master"
+#     - if: $CI_COMMIT_TAG =~ /^v.*/
+
+include:
+  - component: $CI_SERVER_FQDN/components/kaniko/build@1.1
+    inputs:
+      stage: harbor-image
+      target-tag: ${CI_COMMIT_TAG:-$CI_COMMIT_BRANCH}
+    rules:
+      - if: $CI_MERGE_REQUEST_ID
+      - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      - if: $CI_COMMIT_BRANCH == "develop"
+      - if: $CI_COMMIT_BRANCH == "master"
+      - if: $CI_COMMIT_TAG =~ /^v.*/
+
+  - component: $CI_SERVER_FQDN/components/kaniko/build@1.1
+    inputs:
+      stage: build-image
+      target-tag: ${CI_COMMIT_TAG:-$CI_COMMIT_BRANCH}
+      registry-url: $CI_REGISTRY
+      registry-username: $CI_REGISTRY_USER
+      registry-password: $CI_REGISTRY_PASSWORD
+      target-image-path: $CI_REGISTRY_IMAGE
+    rules:
+      - if: $CI_MERGE_REQUEST_ID
+      - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      - if: $CI_COMMIT_BRANCH == "develop"
+      - if: $CI_COMMIT_BRANCH == "master"
+      - if: $CI_COMMIT_TAG =~ /^v.*/
